@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>🔒 SecureNode — HTTPS + ChaCha20</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet"/>
+  <style>
+    :root{
+      --bg:#070b14;--surf:#0d1424;--surf2:#131c30;
+      --border:#1a2640;--border2:#243350;
+      --cyan:#00e5ff;--green:#00ff9d;--orange:#ff8c42;--red:#ff4d6d;
+      --text:#dce8f5;--muted:#4a6080;--muted2:#6a85a8;
+      --glow-c:rgba(0,229,255,.2);--glow-g:rgba(0,255,157,.15);
+      --r:14px;
+    }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    html{scroll-behavior:smooth}
+    body{
+      background:var(--bg);color:var(--text);
+      font-family:'Outfit',sans-serif;min-height:100vh;
+      overflow-x:hidden;
+    }
+    /* ── Fond ── */
+    body::before{
+      content:'';position:fixed;inset:0;
+      background:
+        radial-gradient(ellipse 70% 50% at 15% 5%,rgba(0,229,255,.06) 0%,transparent 60%),
+        radial-gradient(ellipse 60% 40% at 85% 90%,rgba(0,255,157,.05) 0%,transparent 60%);
+      pointer-events:none;z-index:0;
+    }
+    body::after{
+      content:'';position:fixed;inset:0;
+      background-image:
+        linear-gradient(rgba(0,229,255,.025) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(0,229,255,.025) 1px,transparent 1px);
+      background-size:48px 48px;
+      pointer-events:none;z-index:0;
+    }
+
+    /* ── Header ── */
+    header{
+      position:relative;z-index:10;
+      display:flex;align-items:center;justify-content:space-between;
+      padding:1.1rem 2.5rem;
+      border-bottom:1px solid var(--border);
+      background:rgba(7,11,20,.85);backdrop-filter:blur(12px);
+    }
+    .logo{display:flex;align-items:center;gap:.7rem;font-size:1.05rem;font-weight:800;letter-spacing:-.02em}
+    .logo-box{
+      width:32px;height:32px;border-radius:8px;
+      background:linear-gradient(135deg,var(--cyan),var(--green));
+      display:flex;align-items:center;justify-content:center;font-size:.9rem;
+    }
+    .hbadge{
+      font-family:'JetBrains Mono',monospace;font-size:.65rem;
+      padding:.28rem .7rem;border-radius:20px;
+      border:1px solid var(--green);color:var(--green);
+      background:rgba(0,255,157,.05);
+      display:flex;align-items:center;gap:.4rem;
+    }
+    .dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 1.5s ease-in-out infinite}
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+
+    /* ── Layout ── */
+    .page{
+      position:relative;z-index:5;
+      max-width:1080px;margin:0 auto;
+      padding:2.5rem 2rem 4rem;
+    }
+
+    /* ── Hero strip ── */
+    .hero{
+      display:grid;grid-template-columns:1fr auto;align-items:center;
+      gap:1.5rem;margin-bottom:2.5rem;
+    }
+    .hero h1{font-size:clamp(1.8rem,4vw,2.8rem);font-weight:800;letter-spacing:-.04em;line-height:1.1}
+    .hero h1 em{font-style:normal;background:linear-gradient(90deg,var(--cyan),var(--green));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+    .hero p{color:var(--muted2);font-size:.9rem;margin-top:.5rem;line-height:1.6}
+    .ip-pill{
+      font-family:'JetBrains Mono',monospace;font-size:.75rem;
+      padding:.7rem 1.2rem;border-radius:12px;
+      border:1px solid var(--cyan);color:var(--cyan);
+      background:rgba(0,229,255,.05);white-space:nowrap;
+      cursor:pointer;transition:background .2s;
+    }
+    .ip-pill:hover{background:rgba(0,229,255,.12)}
+    .ip-pill small{display:block;color:var(--muted);font-size:.6rem;margin-bottom:.2rem}
+
+    /* ── Section title ── */
+    .stitle{
+      font-family:'JetBrains Mono',monospace;font-size:.65rem;
+      color:var(--muted);letter-spacing:.15em;text-transform:uppercase;
+      display:flex;align-items:center;gap:.75rem;margin-bottom:1.25rem;
+    }
+    .stitle::after{content:'';flex:1;height:1px;background:var(--border)}
+
+    /* ── Cards ── */
+    .two-col{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;margin-bottom:2rem}
+    @media(max-width:720px){.two-col{grid-template-columns:1fr}.hero{grid-template-columns:1fr}}
+
+    /* ── Panel ── */
+    .panel{
+      background:var(--surf);border:1px solid var(--border);
+      border-radius:var(--r);overflow:hidden;
+    }
+    .panel-head{
+      padding:.9rem 1.4rem;
+      border-bottom:1px solid var(--border);
+      display:flex;align-items:center;justify-content:space-between;
+      background:rgba(0,229,255,.03);
+    }
+    .panel-head h2{font-size:.88rem;font-weight:700;display:flex;align-items:center;gap:.5rem}
+    .panel-body{padding:1.4rem}
+
+    /* ── Upload zone ── */
+    .dropzone{
+      border:2px dashed var(--border2);border-radius:12px;
+      padding:2rem;text-align:center;cursor:pointer;
+      transition:border-color .25s,background .25s;
+      position:relative;
+    }
+    .dropzone:hover,.dropzone.drag{border-color:var(--cyan);background:rgba(0,229,255,.04)}
+    .dropzone input[type=file]{
+      position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;
+    }
+    .dz-icon{font-size:2rem;margin-bottom:.6rem}
+    .dz-text{font-size:.85rem;color:var(--muted2)}
+    .dz-text strong{color:var(--cyan)}
+    .dz-name{
+      margin-top:.75rem;padding:.4rem .9rem;
+      background:rgba(0,229,255,.08);border-radius:8px;
+      font-family:'JetBrains Mono',monospace;font-size:.75rem;color:var(--cyan);
+      display:none;
+    }
+
+    /* ── Buttons ── */
+    .btn{
+      display:inline-flex;align-items:center;justify-content:center;gap:.5rem;
+      padding:.6rem 1.4rem;border-radius:9px;border:none;cursor:pointer;
+      font-family:'Outfit',sans-serif;font-size:.85rem;font-weight:600;
+      transition:all .2s;white-space:nowrap;
+    }
+    .btn-primary{background:linear-gradient(135deg,var(--cyan),var(--green));color:#070b14}
+    .btn-primary:hover{opacity:.88;transform:translateY(-1px)}
+    .btn-danger{background:rgba(255,77,109,.12);color:var(--red);border:1px solid rgba(255,77,109,.3)}
+    .btn-danger:hover{background:rgba(255,77,109,.2)}
+    .btn-muted{background:var(--surf2);color:var(--muted2);border:1px solid var(--border)}
+    .btn-muted:hover{border-color:var(--cyan);color:var(--cyan)}
+    .btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+    .btn-row{display:flex;gap:.7rem;flex-wrap:wrap;margin-top:1rem}
+
+    /* ── Result box ── */
+    .result-box{
+      margin-top:1.25rem;padding:1.1rem 1.3rem;
+      background:var(--surf2);border:1px solid var(--border2);
+      border-radius:10px;display:none;
+    }
+    .result-box.show{display:block}
+    .result-box.ok { border-color:rgba(0,255,157,.3);background:rgba(0,255,157,.04)}
+    .result-box.err{ border-color:rgba(255,77,109,.3);background:rgba(255,77,109,.04)}
+
+    .rh{font-size:.75rem;font-weight:700;margin-bottom:.8rem;display:flex;align-items:center;gap:.5rem}
+    .rh.ok {color:var(--green)} .rh.err{color:var(--red)}
+
+    .kv-grid{display:grid;grid-template-columns:auto 1fr;gap:.35rem 1rem;font-family:'JetBrains Mono',monospace;font-size:.72rem}
+    .kv-k{color:var(--muted);white-space:nowrap}
+    .kv-v{color:var(--text);word-break:break-all;line-height:1.5}
+    .kv-v.hi{color:var(--cyan)} .kv-v.ok{color:var(--green)} .kv-v.wa{color:var(--orange)}
+
+    /* ── Keystream viz ── */
+    .ks-viz{
+      margin-top:1rem;padding:.9rem;
+      background:#050810;border:1px solid var(--border);
+      border-radius:8px;
+      font-family:'JetBrains Mono',monospace;font-size:.68rem;
+      color:var(--muted2);line-height:1.8;word-break:break-all;
+    }
+    .ks-viz span{display:inline-block;padding:0 1px}
+    .ks-byte-0{color:#00e5ff} .ks-byte-1{color:#00c4d4}
+    .ks-byte-2{color:#0091a3} .ks-byte-3{color:#005f6b}
+
+    /* ── Decrypt form ── */
+    .field{margin-bottom:1rem}
+    .field label{display:block;font-size:.75rem;color:var(--muted2);margin-bottom:.35rem;font-family:'JetBrains Mono',monospace}
+    .field input{
+      width:100%;padding:.55rem .8rem;
+      background:var(--surf2);border:1px solid var(--border2);
+      border-radius:8px;color:var(--text);
+      font-family:'JetBrains Mono',monospace;font-size:.75rem;
+      outline:none;transition:border-color .2s;
+    }
+    .field input:focus{border-color:var(--cyan)}
+    .field input::placeholder{color:var(--muted)}
+
+    /* ── File list ── */
+    .file-list{display:flex;flex-direction:column;gap:.6rem}
+    .file-item{
+      display:flex;align-items:center;justify-content:space-between;
+      padding:.75rem 1rem;
+      background:var(--surf2);border:1px solid var(--border);
+      border-radius:10px;gap:.5rem;flex-wrap:wrap;
+      transition:border-color .2s;
+    }
+    .file-item:hover{border-color:var(--border2)}
+    .fi-name{font-weight:600;font-size:.85rem;display:flex;align-items:center;gap:.5rem}
+    .fi-meta{font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--muted);margin-top:.2rem}
+    .fi-badge{
+      font-family:'JetBrains Mono',monospace;font-size:.6rem;
+      padding:.2rem .55rem;border-radius:6px;
+      border:1px solid rgba(0,229,255,.25);color:var(--cyan);background:rgba(0,229,255,.05);
+    }
+    .empty-state{text-align:center;padding:2rem;color:var(--muted);font-size:.85rem}
+
+    /* ── Cert mini ── */
+    .cert-strip{
+      display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;
+      padding:1.2rem 1.4rem;
+      background:var(--surf);border:1px solid var(--border);
+      border-radius:var(--r);margin-bottom:2rem;
+    }
+    .cs-item .cs-k{font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+    .cs-item .cs-v{font-size:.8rem;font-weight:600;color:var(--cyan);margin-top:.2rem;word-break:break-all}
+
+    /* ── Algo diagram ── */
+    .algo-flow{
+      display:flex;align-items:stretch;gap:0;
+      overflow-x:auto;padding-bottom:.5rem;
+    }
+    .af-node{
+      flex-shrink:0;text-align:center;padding:.8rem .9rem;
+      background:rgba(0,229,255,.04);border:1px solid var(--border);
+      border-radius:10px;min-width:100px;
+    }
+    .af-icon{font-size:1.3rem;margin-bottom:.3rem}
+    .af-t{font-size:.72rem;font-weight:700}
+    .af-s{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--muted);margin-top:.2rem}
+    .af-arr{flex-shrink:0;display:flex;align-items:center;padding:0 .5rem;color:var(--cyan);font-size:1rem}
+
+    /* ── Spinner ── */
+    .spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(7,11,20,.3);border-top-color:var(--bg);border-radius:50%;animation:spin .7s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    /* ── Toast ── */
+    #toast{
+      position:fixed;bottom:1.5rem;right:1.5rem;z-index:999;
+      padding:.65rem 1.1rem;border-radius:10px;font-size:.8rem;font-weight:600;
+      background:var(--surf);border:1px solid var(--green);color:var(--green);
+      transform:translateY(80px);opacity:0;transition:all .3s;pointer-events:none;
+    }
+    #toast.show{transform:translateY(0);opacity:1}
+
+    footer{
+      position:relative;z-index:5;
+      border-top:1px solid var(--border);
+      padding:1.2rem 2.5rem;
+      display:flex;align-items:center;justify-content:space-between;
+      font-family:'JetBrains Mono',monospace;font-size:.63rem;color:var(--muted);
+    }
+    @media(max-width:560px){
+      header{padding:1rem}
+      .page{padding:1.5rem 1rem 3rem}
+      footer{flex-direction:column;gap:.5rem;text-align:center}
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header>
+  <div class="logo">
+    <div class="logo-box">🔐</div>
+    SecureNode
+  </div>
+  <div class="hbadge"><div class="dot"></div>HTTPS · RSA-2048 · ChaCha20</div>
+</header>
+
+<div class="page">
+
+  <!-- ── HERO ── -->
+  <div class="hero">
+    <div>
+      <h1>Chiffrement de fichiers<br><em>ChaCha20</em> via HTTPS</h1>
+      <p>Connexion sécurisée RSA · Chiffrement de flux 256 bits · Keystream stocké</p>
+    </div>
+    <div class="ip-pill" onclick="copyUrl()" title="Cliquer pour copier">
+      <small>Accès réseau LAN</small>
+      https://192.168.11.107:8443
+    </div>
+  </div>
+
+  <!-- ── CERT INFO ── -->
+  <p class="stitle">Certificat RSA du serveur</p>
+  <div class="cert-strip">
+    <div class="cs-item"><div class="cs-k">Algorithme TLS</div><div class="cs-v">RSA 2048 bits · SHA-256</div></div>
+    <div class="cs-item"><div class="cs-k">CN / IP</div><div class="cs-v">192.168.11.107</div></div>
+    <div class="cs-item"><div class="cs-k">SAN</div><div class="cs-v">IP:192.168.11.107 · localhost</div></div>
+    <div class="cs-item"><div class="cs-k">Validité</div><div class="cs-v">13 Mai 2026 → 2027</div></div>
+    <div class="cs-item"><div class="cs-k">Chiffrement fichier</div><div class="cs-v">ChaCha20-RFC7539</div></div>
+    <div class="cs-item"><div class="cs-k">Taille clé / Nonce</div><div class="cs-v">256 bits / 96 bits</div></div>
+  </div>
+
+  <!-- ── ALGO DIAGRAM ── -->
+  <p class="stitle">Pipeline ChaCha20</p>
+  <div class="panel" style="margin-bottom:2rem">
+    <div class="panel-body" style="padding:1.2rem 1.4rem">
+      <div class="algo-flow">
+        <div class="af-node"><div class="af-icon">🎲</div><div class="af-t">Clé 256 bits</div><div class="af-s">32 octets random</div></div>
+        <div class="af-arr">+</div>
+        <div class="af-node"><div class="af-icon">🎯</div><div class="af-t">Nonce 96 bits</div><div class="af-s">12 octets random</div></div>
+        <div class="af-arr">→</div>
+        <div class="af-node"><div class="af-icon">⚙️</div><div class="af-t">20 Rounds</div><div class="af-s">Quarter-Round ARX</div></div>
+        <div class="af-arr">→</div>
+        <div class="af-node"><div class="af-icon">🌊</div><div class="af-t">Keystream</div><div class="af-s">64 oct / bloc</div></div>
+        <div class="af-arr">⊕</div>
+        <div class="af-node"><div class="af-icon">📄</div><div class="af-t">Fichier clair</div><div class="af-s">XOR octet/octet</div></div>
+        <div class="af-arr">→</div>
+        <div class="af-node"><div class="af-icon">🔒</div><div class="af-t">Chiffré</div><div class="af-s">.chacha20</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── CHIFFREMENT + DÉCHIFFREMENT ── -->
+  <div class="two-col">
+
+    <!-- ENCRYPT -->
+    <div class="panel">
+      <div class="panel-head">
+        <h2>🔒 Chiffrer un fichier</h2>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--cyan)">ChaCha20</span>
+      </div>
+      <div class="panel-body">
+        <div class="dropzone" id="dropzone">
+          <input type="file" id="fileInput" onchange="onFileSelected(this)"/>
+          <div class="dz-icon">📂</div>
+          <div class="dz-text">Glissez un fichier ou <strong>cliquez pour parcourir</strong></div>
+          <div class="dz-text" style="font-size:.75rem;margin-top:.3rem;color:var(--muted)">Tout type de fichier accepté</div>
+          <div class="dz-name" id="dz-name"></div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" id="encBtn" onclick="encryptFile()" disabled>
+            🔒 Chiffrer avec ChaCha20
+          </button>
+          <button class="btn btn-muted" onclick="resetEnc()">✕ Reset</button>
+        </div>
+
+        <div class="result-box" id="enc-result">
+          <div class="rh ok" id="enc-rh">✅ Chiffrement réussi</div>
+          <div class="kv-grid" id="enc-kv"></div>
+          <div id="ks-wrap">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--muted);margin-top:1rem;margin-bottom:.4rem">▸ APERÇU KEYSTREAM (32 premiers octets)</div>
+            <div class="ks-viz" id="ks-viz"></div>
+          </div>
+          <div class="btn-row" style="margin-top:1rem">
+            <button class="btn btn-muted" id="copyCreds" onclick="copyCreds()">📋 Copier fileId + clé + nonce</button>
+            <button class="btn btn-danger" id="dlEnc" onclick="downloadEncrypted()">⬇ Télécharger .chacha20 (chiffré)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DECRYPT -->
+    <div class="panel">
+      <div class="panel-head">
+        <h2>🔓 Déchiffrer un fichier</h2>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--green)">ChaCha20⁻¹</span>
+      </div>
+      <div class="panel-body">
+        <div class="field">
+          <label>FILE ID</label>
+          <input type="text" id="dec-id" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/>
+        </div>
+        <div class="field">
+          <label>CLÉ (256 bits — 64 hex)</label>
+          <input type="text" id="dec-key" placeholder="0123456789abcdef..."/>
+        </div>
+        <div class="field">
+          <label>NONCE (96 bits — 24 hex)</label>
+          <input type="text" id="dec-nonce" placeholder="0123456789abcdef01234567"/>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="decryptFile()">🔓 Déchiffrer</button>
+          <button class="btn btn-muted" onclick="pasteFromEnc()" title="Remplir depuis le dernier chiffrement">📥 Coller dernière session</button>
+        </div>
+
+        <div class="result-box" id="dec-result">
+          <div class="rh" id="dec-rh"></div>
+          <div class="kv-grid" id="dec-kv"></div>
+        </div>
+
+        <div style="margin-top:1.5rem;padding-top:1.25rem;border-top:1px solid var(--border)">
+          <p class="stitle" style="margin-bottom:.8rem">ℹ️ Principe XOR</p>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:.7rem;color:var(--muted2);line-height:2">
+            <div><span style="color:var(--cyan)">Encrypt</span> : C[i] = P[i] <span style="color:var(--orange)">⊕</span> KS[i]</div>
+            <div><span style="color:var(--green)">Decrypt</span> : P[i] = C[i] <span style="color:var(--orange)">⊕</span> KS[i]</div>
+            <div style="color:var(--muted);font-size:.65rem;margin-top:.4rem">ChaCha20 est involutif : encrypt = decrypt</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── FICHIERS CHIFFRÉS ── -->
+  <p class="stitle">Fichiers chiffrés sur le serveur</p>
+  <div class="panel" style="margin-bottom:2rem">
+    <div class="panel-head">
+      <h2>📁 Keystore — fichiers chiffrés</h2>
+      <button class="btn btn-muted" style="padding:.3rem .8rem;font-size:.72rem" onclick="loadFiles()">↻ Actualiser</button>
+    </div>
+    <div class="panel-body">
+      <div class="file-list" id="fileList"><div class="empty-state">Chargement…</div></div>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<footer>
+  <span>🔒 SecureNode · HTTPS RSA-2048 · ChaCha20-RFC7539</span>
+  <span id="ts"></span>
+</footer>
+
+<div id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════════════════
+   État global
+══════════════════════════════════════════════════ */
+let lastEnc = null; // dernière réponse chiffrement
+
+/* ══════════════════════════════════════════════════
+   Utilitaires
+══════════════════════════════════════════════════ */
+function toast(msg, ok=true){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.style.borderColor=ok?'var(--green)':'var(--red)';
+  t.style.color=ok?'var(--green)':'var(--red)';
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+function fmtSize(n){
+  if(n<1024)return n+' o';
+  if(n<1048576)return (n/1024).toFixed(1)+' Ko';
+  return (n/1048576).toFixed(2)+' Mo';
+}
+
+function colorKeystream(hex){
+  let html='';
+  for(let i=0;i<hex.length;i+=2){
+    const v=parseInt(hex.substr(i,2),16);
+    const cls=v>192?'ks-byte-0':v>128?'ks-byte-1':v>64?'ks-byte-2':'ks-byte-3';
+    html+=`<span class="${cls}">${hex.substr(i,2)}</span>`;
+    if((i/2+1)%16===0)html+=' ';
+  }
+  return html;
+}
+
+function copyUrl(){
+  navigator.clipboard.writeText('https://192.168.11.107:8443').then(()=>toast('✅ URL copiée !'));
+}
+
+/* ══════════════════════════════════════════════════
+   Dropzone
+══════════════════════════════════════════════════ */
+const dz=document.getElementById('dropzone');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{
+  e.preventDefault();dz.classList.remove('drag');
+  const f=e.dataTransfer.files[0];
+  if(f){document.getElementById('fileInput').files=e.dataTransfer.files;onFileSelected({files:e.dataTransfer.files});}
+});
+
+function onFileSelected(inp){
+  const f=inp.files[0];
+  if(!f)return;
+  const el=document.getElementById('dz-name');
+  el.textContent='📄 '+f.name+' ('+fmtSize(f.size)+')';
+  el.style.display='block';
+  document.getElementById('encBtn').disabled=false;
+  hideResult('enc-result');
+}
+
+function resetEnc(){
+  document.getElementById('fileInput').value='';
+  document.getElementById('dz-name').style.display='none';
+  document.getElementById('encBtn').disabled=true;
+  hideResult('enc-result');
+  lastEnc=null;
+}
+
+/* ══════════════════════════════════════════════════
+   Chiffrement
+══════════════════════════════════════════════════ */
+async function encryptFile(){
+  const fi=document.getElementById('fileInput');
+  if(!fi.files.length)return;
+  const btn=document.getElementById('encBtn');
+  btn.disabled=true;
+  btn.innerHTML='<span class="spin"></span> Chiffrement…';
+
+  const fd=new FormData();
+  fd.append('file',fi.files[0]);
+
+  try{
+    const r=await fetch('/api/encrypt',{method:'POST',body:fd});
+    let d;
+    try{ d=await r.json(); }
+    catch(jsonErr){ throw new Error('Réponse serveur invalide — vérifiez la console serveur'); }
+    if(!d || !d.success) throw new Error(d.error || 'Erreur serveur inconnue');
+
+    lastEnc=d;
+    showEncResult(d);
+    loadFiles();
+    toast('✅ Fichier chiffré avec ChaCha20 !');
+  }catch(e){
+    showError('enc-result','enc-rh', e.message);
+    toast('❌ '+e.message, false);
+  }finally{
+    btn.disabled=false;
+    btn.innerHTML='🔒 Chiffrer avec ChaCha20';
+  }
+}
+
+function showEncResult(d){
+  const box=document.getElementById('enc-result');
+  box.className='result-box show ok';
+  document.getElementById('enc-rh').className='rh ok';
+  document.getElementById('enc-rh').textContent='✅ Chiffrement ChaCha20 réussi';
+
+  const s = v => (v !== undefined && v !== null) ? String(v) : '—';
+
+  const kv=document.getElementById('enc-kv');
+  kv.innerHTML=rows([
+    ['Fichier original',   s(d.originalName),             'hi'],
+    ['Taille originale',   fmtSize(d.originalSize  || 0),  ''],
+    ['Taille chiffrée',    fmtSize(d.encryptedSize || 0),  ''],
+    ['Taille keystream',   fmtSize(d.keystreamSize || 0),  ''],
+    ['Algorithme',         s(d.algorithm),                'ok'],
+    ['File ID',            s(d.fileId),                   'hi'],
+    ['Clé (256 bits)',     s(d.key),                      'wa'],
+    ['Nonce (96 bits)',    s(d.nonce),                    'wa'],
+    ['Fichier chiffré',    s(d.encryptedName),             ''],
+    ['Keystream stocké',   s(d.keystreamName),             ''],
+  ]);
+
+  const ksViz = document.getElementById('ks-viz');
+  const ksWrap = document.getElementById('ks-wrap');
+  if(d.keystreamPreview){ ksViz.innerHTML=colorKeystream(d.keystreamPreview); ksWrap.style.display='block'; }
+  else { ksWrap.style.display='none'; }
+}
+
+function rows(arr){
+  return arr.map(([k,v,c])=>`<span class="kv-k">${k}</span><span class="kv-v ${c}">${v}</span>`).join('');
+}
+
+/* ══════════════════════════════════════════════════
+   Copier credentials
+══════════════════════════════════════════════════ */
+function copyCreds(){
+  if(!lastEnc)return;
+  const txt=`fileId: ${lastEnc.fileId}\nkey:    ${lastEnc.key}\nnonce:  ${lastEnc.nonce}`;
+  navigator.clipboard.writeText(txt).then(()=>toast('📋 Credentials copiés !'));
+}
+
+function pasteFromEnc(){
+  if(!lastEnc){toast('❌ Aucun chiffrement en session',false);return;}
+  document.getElementById('dec-id').value=lastEnc.fileId;
+  document.getElementById('dec-key').value=lastEnc.key;
+  document.getElementById('dec-nonce').value=lastEnc.nonce;
+  toast('📥 Credentials collés !');
+}
+
+/* ══════════════════════════════════════════════════
+   Télécharger fichier chiffré
+══════════════════════════════════════════════════ */
+async function downloadEncrypted(){
+  if(!lastEnc){ toast('❌ Aucun fichier chiffré en session',false); return; }
+  try{
+    // Appel de la route dédiée qui renvoie le binaire .chacha20 brut
+    const url = `/api/download-encrypted/${lastEnc.fileId}`;
+    const r   = await fetch(url);
+    if(!r.ok){
+      const err = await r.json().catch(()=>({error:'Erreur serveur'}));
+      throw new Error(err.error || 'Impossible de télécharger le fichier chiffré');
+    }
+    const blob     = await r.blob();
+    const blobUrl  = URL.createObjectURL(blob);
+    const a        = document.createElement('a');
+    // Nom du téléchargement : nomOriginal.chacha20
+    a.href     = blobUrl;
+    a.download = lastEnc.originalName + '.chacha20';
+    a.click();
+    URL.revokeObjectURL(blobUrl);
+    toast('⬇ Fichier chiffré (.chacha20) téléchargé !');
+  }catch(e){ toast('❌ '+e.message, false); }
+}
+
+/* ══════════════════════════════════════════════════
+   Déchiffrement
+══════════════════════════════════════════════════ */
+async function decryptFile(){
+  const fileId=document.getElementById('dec-id').value.trim();
+  const key   =document.getElementById('dec-key').value.trim();
+  const nonce =document.getElementById('dec-nonce').value.trim();
+
+  if(!fileId||!key||!nonce){toast('❌ Remplissez tous les champs',false);return;}
+
+  const box=document.getElementById('dec-result');
+  box.className='result-box show';
+  document.getElementById('dec-rh').textContent='⏳ Déchiffrement en cours…';
+  document.getElementById('dec-rh').className='rh';
+  document.getElementById('dec-kv').innerHTML='';
+
+  try{
+    const r=await fetch('/api/decrypt',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({fileId,key,nonce}),
+    });
+
+    if(!r.ok){
+      const e=await r.json().catch(()=>({error:'Erreur serveur'}));
+      throw new Error(e.error||'Erreur serveur');
+    }
+
+    const cd=r.headers.get('content-disposition')||'';
+    const nameMatch=cd.match(/filename="([^"]+)"/);
+    const fname=nameMatch?nameMatch[1]:'fichier_dechiffre';
+    const size=parseInt(r.headers.get('content-length')||'0');
+
+    const blob=await r.blob();
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;a.download=fname;a.click();
+    URL.revokeObjectURL(url);
+
+    box.className='result-box show ok';
+    document.getElementById('dec-rh').className='rh ok';
+    document.getElementById('dec-rh').textContent='✅ Déchiffrement réussi — téléchargement lancé';
+    document.getElementById('dec-kv').innerHTML=rows([
+      ['Fichier récupéré', fname,         'ok'],
+      ['Taille',           fmtSize(size), ''],
+      ['Opération',        'XOR keystream ChaCha20 (involutif)', 'hi'],
+    ]);
+    toast('✅ Fichier déchiffré et téléchargé !');
+  }catch(e){
+    showError('dec-result','dec-rh',e.message);
+    toast('❌ '+e.message,false);
+  }
+}
+
+/* ══════════════════════════════════════════════════
+   Liste fichiers
+══════════════════════════════════════════════════ */
+async function loadFiles(){
+  const list=document.getElementById('fileList');
+  try{
+    const r=await fetch('/api/files');
+    const d=await r.json();
+    if(!d.files.length){
+      list.innerHTML='<div class="empty-state">Aucun fichier chiffré pour l\'instant.<br>Utilisez le panneau ci-dessus pour chiffrer un fichier.</div>';
+      return;
+    }
+    list.innerHTML=d.files.map(f=>`
+      <div class="file-item">
+        <div>
+          <div class="fi-name">📄 ${f.originalName} <span class="fi-badge">ChaCha20</span></div>
+          <div class="fi-meta">${f.fileId} · ${fmtSize(f.originalSize)} · ${new Date(f.createdAt).toLocaleString('fr-MA')}</div>
+        </div>
+        <button class="btn btn-muted" style="font-size:.72rem;padding:.35rem .8rem"
+          onclick="fillDec('${f.fileId}')">🔓 Déchiffrer</button>
+      </div>
+    `).join('');
+  }catch{
+    list.innerHTML='<div class="empty-state">Impossible de contacter le serveur.</div>';
+  }
+}
+
+function fillDec(id){
+  document.getElementById('dec-id').value=id;
+  document.getElementById('dec-key').focus();
+  document.querySelector('.two-col').scrollIntoView({behavior:'smooth'});
+  toast('📋 File ID collé dans le formulaire !');
+}
+
+/* ══════════════════════════════════════════════════
+   Helpers UI
+══════════════════════════════════════════════════ */
+function hideResult(id){document.getElementById(id).className='result-box'}
+function showError(boxId,rhId,msg){
+  const box=document.getElementById(boxId);
+  if(!box) return;
+  box.className='result-box show err';
+  const rh=document.getElementById(rhId);
+  if(rh){ rh.className='rh err'; rh.textContent='❌ '+msg; }
+  const kvId = boxId.replace('-result','-kv');
+  const kv = document.getElementById(kvId);
+  if(kv) kv.innerHTML='';
+}
+
+/* ══════════════════════════════════════════════════
+   Init
+══════════════════════════════════════════════════ */
+setInterval(()=>{document.getElementById('ts').textContent='Heure : '+new Date().toLocaleTimeString('fr-MA')},1000);
+document.getElementById('ts').textContent='Heure : '+new Date().toLocaleTimeString('fr-MA');
+loadFiles();
+</script>
+</body>
+</html>

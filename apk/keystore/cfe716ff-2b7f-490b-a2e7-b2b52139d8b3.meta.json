@@ -1,0 +1,14 @@
+{
+  "fileId": "cfe716ff-2b7f-490b-a2e7-b2b52139d8b3",
+  "originalName": "text.txt",
+  "originalSize": 14,
+  "encryptedName": "cfe716ff-2b7f-490b-a2e7-b2b52139d8b3.chacha20",
+  "keystreamName": "cfe716ff-2b7f-490b-a2e7-b2b52139d8b3.keystream",
+  "key": "600983bbf5391c046e13414618dc0f80a912a2d8df443a44e0734863ac6ecb1e",
+  "nonce": "9e9aa31b86447a5ed15ff4d3",
+  "algorithm": "ChaCha20-RFC7539",
+  "rounds": 20,
+  "keyBits": 256,
+  "nonceBits": 96,
+  "createdAt": "2026-05-13T20:28:58.832Z"
+}

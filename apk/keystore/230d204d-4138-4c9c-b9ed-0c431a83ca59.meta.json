@@ -1,0 +1,14 @@
+{
+  "fileId": "230d204d-4138-4c9c-b9ed-0c431a83ca59",
+  "originalName": "crypto.txt",
+  "originalSize": 17,
+  "encryptedName": "230d204d-4138-4c9c-b9ed-0c431a83ca59.chacha20",
+  "keystreamName": "230d204d-4138-4c9c-b9ed-0c431a83ca59.keystream",
+  "key": "dc36d8e0321078f63f8af25a4d7cf127e873f0d881ca177603b7e7f9a9e955a1",
+  "nonce": "86fe2666d8cb10a64e38deba",
+  "algorithm": "ChaCha20-RFC7539",
+  "rounds": 20,
+  "keyBits": 256,
+  "nonceBits": 96,
+  "createdAt": "2026-05-13T20:30:38.050Z"
+}
